@@ -1,0 +1,62 @@
+BTC Ledger — backtest results (local replay, exact integer ledger)
+====================================================================
+Kit:      ~/workspace/goals/menang-bounty-coding-make-fun-usdc/hidden_files/2237-kit-elha/
+Dataset:  practice window 2026-12-01T00:15Z .. 2026-12-04T00:00Z, 288 steps x 3 assets
+Engine:   backtest.py — line-for-line port of the house ledger (ledger.ts):
+          BTC-quoted candles floor(usd_a * 10^12 / usd_btc), fills at next
+          candle open, 0.3% fee, equity = BTC + positions at latest close,
+          score = floor(final_pbtc * e_w / peak_w).
+Command:  python3 backtest.py --kit <kit> [--bot main.py]
+
+Full window (288 steps)
+------------------------
+bot (this repo, main.py, wire run):
+  score_pbtc = 1043043968154  (1.043044 BTC)
+  final_pbtc = 1063812912429  (1.063813 BTC)
+  drawdown   = 19523 ppm      (1.95%)
+  trades     = 9, rejected = 0
+
+kit momentum baseline (baselines/momentum-python/main.py, wire run):
+  score_pbtc = 620892344722   (0.620892 BTC)
+  final_pbtc = 787967223127   (0.787967 BTC)
+  drawdown   = 212032 ppm     (21.20%)
+  trades     = 440, rejected = 3
+
+hold (never trades):
+  score_pbtc = 1000000000000  (1.000000 BTC)
+  final_pbtc = 1000000000000, drawdown 0 ppm, trades 0
+
+Sub-windows (standalone, fresh 1 BTC start, wire run)
+------------------------------------------------------
+H1 steps 0-143:   score 0.990587, final 0.998865, dd 0.83%, trades 3
+H2 steps 144-287: score 1.043704, final 1.064486, dd 1.95%, trades 5
+
+Fill log (wire run, full window)
+---------------------------------
+step  46 RAY buy  spend 330000000000 pBTC @open 22340443
+step  87 RAY sell proceeds 327659582376 pBTC @open 22315694
+step 115 RAY buy  spend 329227662184 pBTC @open 22461244
+step 162 RAY sell proceeds 330935598857 pBTC @open 22713845
+step 231 ETH buy  spend 329791281286 pBTC @open 28539662694
+step 231 SOL buy  spend 329791281286 pBTC @open 1212981000
+step 231 RAY buy  spend 329791281286 pBTC @open 22876428
+step 263 RAY sell proceeds 348157967442 pBTC @open 24296016
+step 268 RAY buy  spend 350147878623 pBTC @open 24578005 (held to close)
+
+Determinism (wire, 2 runs, 864 lines each)
+-------------------------------------------
+run 1 sha256 = 2869d2bb338024942ca0e5198486d9a0f27f32e0297ab8a08c50e6f638faa1a4
+run 2 sha256 = 2869d2bb338024942ca0e5198486d9a0f27f32e0297ab8a08c50e6f638faa1a4
+IDENTICAL. Runtime ~0.11 s per run (budget 300 s). stderr 0 bytes.
+
+Robustness notes
+----------------
+- One-at-a-time sensitivity around the chosen parameters is a plateau:
+  fast 8-16, slow 18-36, mom_buy 0.8-1.6%, mom_sell -0.8..-2%, buy_pct 25-40%
+  all score 1.01-1.04 on the full window.
+- Mirrored (falling) practice window: bot scores 0.939-0.950 vs hold 1.000 —
+  long-only trend follower, cannot profit from a downtrend; regime filter +
+  brake only limit the damage.
+- No docker on this machine, so the kit's grade-local --driver docker check
+  could not be run; the simulator above is a direct port of the house
+  ledger.ts and the wire run reproduces the in-process run exactly.
